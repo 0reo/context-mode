@@ -51,6 +51,8 @@ export function isSubagentCall(ev: CanonicalHookEvent): boolean {
 
 /** D-1471-SCRIPT-CALL-1 (#1471): a Code Mode script made this call, so its result goes back to the script, not to the model. */
 export function isScriptCall(ev: CanonicalHookEvent): boolean {
+  // OpenCode 2 uses call_ IDs for both nested and model-facing calls.
+  if (ev.tool?.scriptCall) return true;
   const id = ev.tool?.callId;
   return id !== undefined && SCRIPT_CALL_ID_PREFIXES.some((p) => id.startsWith(p));
 }

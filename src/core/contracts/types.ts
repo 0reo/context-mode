@@ -27,6 +27,7 @@ export interface ToolCall {
   canonicalName: string;   // "Bash" | "Read" | "Grep" | "WebFetch" | "ctx_execute" | ... | "mcp:<server>:<tool>"
   input: Record<string, unknown>;
   callId?: string;
+  scriptCall?: boolean;
 }
 
 // persistedPath (D-M2-SHAPE-2): the host kept the whole output in this file and `text` is only its head.

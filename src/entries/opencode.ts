@@ -116,7 +116,7 @@ export interface OpenCodeToolDef {
 }
 
 /** agentID/agentTools: set by the 2.x bridge for a subagent only (#1348); 1.19 never sends them. */
-interface ToolInput { tool?: string; sessionID?: string; callID?: string; args?: unknown; agentID?: string; agentTools?: string[] }
+interface ToolInput { tool?: string; sessionID?: string; callID?: string; args?: unknown; agentID?: string; agentTools?: string[]; codemode?: boolean }
 interface TextPart { type?: string; text?: string }
 interface BusEvent { type?: string; properties?: { part?: { type?: string; sessionID?: string } } }
 
@@ -228,7 +228,7 @@ export async function setupLegacy(app: OpenCodeApp) {
       const sessionId = input.sessionID ?? "";
       await payloadFor(sessionId);
       const out = await call({
-        type: "execute.before", sessionID: sessionId, tool: input.tool, callID: input.callID, args: output.args,
+        type: "execute.before", sessionID: sessionId, tool: input.tool, callID: input.callID, args: output.args, codemode: input.codemode,
         agentID: input.agentID, agentTools: input.agentTools, turn: turnOf(sessionId),
       });
       if (out.exitCode === 2) throw new Error(out.stdout);
@@ -240,7 +240,7 @@ export async function setupLegacy(app: OpenCodeApp) {
       const sessionId = input.sessionID ?? "";
       await payloadFor(sessionId);
       const out = await call({
-        type: "execute.after", sessionID: sessionId, tool: input.tool, callID: input.callID, args: input.args,
+        type: "execute.after", sessionID: sessionId, tool: input.tool, callID: input.callID, args: input.args, codemode: input.codemode,
         output: output.output, isError: output.isError, agentID: input.agentID, agentTools: input.agentTools,
         turn: turnOf(sessionId),
       });
@@ -284,7 +284,7 @@ export async function setupLegacy(app: OpenCodeApp) {
 // ("session.step.ended"), plugin tools -> ctx.tool.transform(editor.add). setup returns a dispose function.
 
 interface Oc2Content { type?: string; text?: string }
-interface Oc2BeforeInput { tool?: string; sessionID?: string; agent?: string; id?: string; input?: unknown }
+interface Oc2BeforeInput { tool?: string; sessionID?: string; agent?: string; id?: string; input?: unknown; codemode?: boolean }
 interface Oc2AfterInput extends Oc2BeforeInput {
   status?: string;
   result?: { content?: string | Oc2Content[]; output?: unknown; metadata?: unknown };
@@ -424,7 +424,7 @@ export async function setup(ctx: OpenCode2Context): Promise<() => void> {
   await ctx.tool.hook("execute.before", async (i: Oc2BeforeInput) => {
     mine(i.sessionID);
     const sub = await subagentOf(i.agent);
-    await hooks["tool.execute.before"]({ tool: i.tool, sessionID: i.sessionID, callID: i.id, ...sub }, { args: i.input });
+    await hooks["tool.execute.before"]({ tool: i.tool, sessionID: i.sessionID, callID: i.id, codemode: i.codemode, ...sub }, { args: i.input });
   });
   await ctx.tool.hook("execute.after", async (i: Oc2AfterInput) => {
     mine(i.sessionID);
@@ -432,7 +432,7 @@ export async function setup(ctx: OpenCode2Context): Promise<() => void> {
     const text = failed ? i.error?.message ?? "" : oc2Text(i.result?.content);
     const out: { output?: unknown; isError?: boolean } = { output: text, isError: failed };
     const sub = await subagentOf(i.agent);
-    await hooks["tool.execute.after"]({ tool: i.tool, sessionID: i.sessionID, callID: i.id, args: i.input, ...sub }, out);
+    await hooks["tool.execute.after"]({ tool: i.tool, sessionID: i.sessionID, callID: i.id, args: i.input, codemode: i.codemode, ...sub }, out);
     // §4.5 step 3, case C (#1347): the host reads afterEvent.result back after the hook; output and metadata stay.
     if (!failed && typeof out.output === "string" && out.output !== text) {
       i.result = { ...i.result, content: [{ type: "text", text: out.output }] };

@@ -279,6 +279,32 @@ describe("ADR-0020 plugins", () => {
         await dispose();
       });
 
+      test("Code Mode preserves nested JSON but still optimizes the outer execute result", async (t) => {
+        const f = agentCtx(mkdtempSync(join(home, "p-")));
+        t.after(await opencodePlugin.default.setup(f.ctx));
+        const text = JSON.stringify({ notes: ["a".repeat(2600), "b".repeat(2600)] });
+        const result = async (tool, codemode) => {
+          const call = { ...ev(tool, "build", {}), codemode, status: "completed", result: { content: [{ type: "text", text }] } };
+          await f.hooks.tool["execute.after"](call);
+          return call.result.content[0].text;
+        };
+        assert.equal(await result("openchamber_knowledge", true), text);
+        assert.match(await result("execute", false), /ctx_search/);
+      });
+
+      test("Code Mode read size handling uses the host flag, never a tool argument", async (t) => {
+        const directory = mkdtempSync(join(home, "p-"));
+        const f = agentCtx(directory);
+        t.after(await opencodePlugin.default.setup(f.ctx));
+        const path = join(directory, "plan.md");
+        writeFileSync(path, "step\n".repeat(4000));
+        const read = ev("read", "build", { path, codemode: true });
+        const before = f.hooks.tool["execute.before"];
+        await assert.rejects(before({ ...read, codemode: false }));
+        await before({ ...read, codemode: true });
+        await before({ ...read, input: { path, offset: 1, limit: 200 } });
+      });
+
       test("#1347: a large completed shell result is replaced in result.content; output and metadata stay", async () => {
         const f = agentCtx(mkdtempSync(join(home, "p-")));
         const dispose = await opencodePlugin.default.setup(f.ctx);

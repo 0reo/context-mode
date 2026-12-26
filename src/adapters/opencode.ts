@@ -64,6 +64,7 @@ export function decode(raw: unknown): CanonicalHookEvent {
     const name = String(p.tool ?? "");
     ev.tool = { name, canonicalName: toCanonicalTool(name), input: record(p.args) };
     if (typeof p.callID === "string") ev.tool.callId = p.callID;
+    if (p.codemode === true) ev.tool.scriptCall = true;
   }
   if (event === "PostToolUse") ev.result = readResult(p);
   if (typeof p.turn === "number") ev.turn = p.turn;
